@@ -94,6 +94,8 @@ export const api = {
   listPlants: () => request<Plant[]>('/api/plants'),
   createPlant: (plant: NewPlant) => request<Plant>('/api/plants', json(plant)),
   getPlant: (id: string | number) => request<Plant>(`/api/plants/${id}`),
+  deletePlant: (id: string | number) => request<number>(`/api/plants/${id}`, { method: 'DELETE' }),
+  deleteSpecies: (id: string | number) => request<Plant>(`/api/plants/${id}/species`, { method: 'DELETE' }),
   getObservations: (id: string | number) => request<Observation[]>(`/api/plants/${id}/observations`),
   /** Two photos side by side: the latest and the previous (or the very first) one. */
   compare: (id: string | number, against: CompareTarget = 'previous') =>

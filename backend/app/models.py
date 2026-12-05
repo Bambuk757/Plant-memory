@@ -12,6 +12,7 @@ def utcnow():
 
 class Plant(Base):
     __tablename__ = "plants"
+    __table_args__ = {"sqlite_autoincrement": True}
 
     id = Column(Integer, primary_key=True, index=True)
     owner_id = Column(String(64), nullable=True, index=True)  # случайный ID браузера владельца

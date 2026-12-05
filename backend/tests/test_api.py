@@ -159,3 +159,11 @@ def test_users_do_not_see_each_other(client, plant_id):
                     data={"plant_id": str(plant_id)})
     assert r.status_code == 404
     assert client.get("/api/plants", headers={"X-User-Id": ""}).status_code == 400
+
+
+def test_delete_species_and_plant(client):
+    pid = client.post("/api/plants", json={"name": "Temp", "species": "Rose"}).json()["data"]["id"]
+    assert client.delete(f"/api/plants/{pid}", headers=OTHER).status_code == 404
+    assert client.delete(f"/api/plants/{pid}/species").json()["data"]["species"] is None
+    assert client.delete(f"/api/plants/{pid}").status_code == 200
+    assert client.get(f"/api/plants/{pid}").status_code == 404

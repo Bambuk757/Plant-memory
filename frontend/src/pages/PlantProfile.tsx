@@ -1,5 +1,6 @@
-import { Link, useParams } from 'react-router-dom'
-import { History, ScanLine } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { History, ScanLine, Trash2 } from 'lucide-react'
 import { Card, EmptyState, ErrorState, Loading, StatusBadge } from '../components/ui'
 import { ObservationResult } from '../components/ObservationResult'
 import { SensorCards } from '../components/SensorCards'
@@ -13,6 +14,23 @@ const linkButton = 'inline-flex items-center gap-2 rounded-lg px-4 py-2 font-sem
 function ProfileBody({ id }: { id: string }) {
   const { data, error, loading, reload } = useAsync(() => Promise.all([api.getPlant(id), api.getObservations(id)]))
   const { latest: sensor } = useSensors(id)
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
+
+  async function remove(question: string, action: () => Promise<unknown>, done: () => void) {
+    if (!window.confirm(question)) return
+    setBusy(true)
+    setFailure(null)
+    try {
+      await action()
+      done()
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : 'Что-то пошло не так')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   if (loading) return <Loading label="Загружаем профиль…" />
   if (error || !data) return <ErrorState message={error ?? 'Нет данных'} onRetry={reload} />
@@ -38,8 +56,21 @@ function ProfileBody({ id }: { id: string }) {
           <Link to={`/timeline/${plant.id}`} className={`${linkButton} border border-mist-line bg-white hover:border-fern`}>
             <History className="h-5 w-5" aria-hidden /> Хроника и сравнение
           </Link>
+          {plant.species && (
+            <button disabled={busy} className={`${linkButton} border border-mist-line bg-white hover:border-blight disabled:opacity-50`}
+              onClick={() => remove(`Удалить тип «${plant.species}»?`, () => api.deleteSpecies(plant.id), reload)}>
+              <Trash2 className="h-5 w-5" aria-hidden /> Удалить тип
+            </button>
+          )}
+          <button disabled={busy} className={`${linkButton} border border-blight bg-white text-blight disabled:opacity-50`}
+            onClick={() => remove(`Удалить «${plant.name}» вместе со всеми фото и историей? Вернуть будет нельзя.`,
+              () => api.deletePlant(plant.id), () => navigate('/plants'))}>
+            <Trash2 className="h-5 w-5" aria-hidden /> Удалить растение
+          </button>
         </div>
       </div>
+
+      {failure && <p role="alert" className="text-sm font-semibold text-blight">{failure}</p>}
 
       <Card title="Условия выращивания сейчас"><SensorCards latest={sensor} /></Card>
 
