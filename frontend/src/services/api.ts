@@ -1,3 +1,4 @@
+import { translate } from '../i18n'
 import type { ComparisonResult, NewPlant, Observation, Plant, SensorReading } from '../types/api'
 
 export type CompareTarget = 'previous' | 'first'
@@ -57,7 +58,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers.set('X-User-Id', OWNER_ID)
     res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers })
   } catch {
-    throw new ApiError(`Не удаётся связаться с сервером ${API_BASE_URL}. Он запущен?`)
+    throw new ApiError(translate('api.cantConnect', { url: API_BASE_URL }))
   }
 
   let body: Envelope<T> | null = null
@@ -74,7 +75,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ? details
         ? `${err.message} (${details})`
         : err.message
-      : `Сервер вернул ошибку ${res.status} для ${path}`
+      : translate('api.serverError', { status: res.status, path })
     throw new ApiError(message, res.status)
   }
   return body.data as T

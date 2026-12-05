@@ -2,8 +2,9 @@ import { Link } from 'react-router-dom'
 import { ScanLine } from 'lucide-react'
 import { Card, EmptyState, ErrorState, Loading, StatusBadge } from '../components/ui'
 import { useAsync } from '../hooks/useAsync'
+import { useI18n } from '../i18n/LanguageContext'
 import { api, assetUrl } from '../services/api'
-import { formatDateTime, newest, pluralRu, statusLabel, statusTone, timeAgo, toneClasses } from '../lib/format'
+import { newest, statusTone, toneClasses } from '../lib/format'
 import type { Observation, Plant, SensorReading } from '../types/api'
 
 /** Правило фронтенда (не бэкенда): показание старше этого срока считается устаревшим. */
@@ -30,13 +31,13 @@ async function loadDashboard(): Promise<PlantData[]> {
   )
 }
 
-const num = (v?: number | null, unit = '') => (v == null ? 'Нет данных' : `${Math.round(v * 10) / 10}${unit}`)
-
 export default function Dashboard() {
   const { data, error, loading, reload } = useAsync(loadDashboard)
+  const { t, formatDateTime, timeAgo, statusLabel, plantWord } = useI18n()
+  const num = (v?: number | null, unit = '') => (v == null ? t('common.noData') : `${Math.round(v * 10) / 10}${unit}`)
 
-  if (loading) return <Loading label="Загружаем ваши растения…" />
-  if (error || !data) return <ErrorState message={error ?? 'Нет данных'} onRetry={reload} />
+  if (loading) return <Loading label={t('dash.loading')} />
+  if (error || !data) return <ErrorState message={error ?? t('common.noData')} onRetry={reload} />
 
   // Health overview: latest observation status per plant
   const healthCounts = new Map<string, number>()
@@ -62,11 +63,11 @@ export default function Dashboard() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">Главная</h1>
-          <p className="text-bark">Как дела у ваших растений прямо сейчас.</p>
+          <h1 className="text-3xl font-bold">{t('dash.title')}</h1>
+          <p className="text-bark">{t('dash.subtitle')}</p>
         </div>
-        <Link to="/scan" className="inline-flex items-center gap-2 rounded-lg bg-canopy-800 px-4 py-2 font-semibold text-white hover:bg-canopy-700">
-          <ScanLine className="h-5 w-5" aria-hidden /> Сканировать растение
+        <Link to="/scan" className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-hover">
+          <ScanLine className="h-5 w-5" aria-hidden /> {t('dash.scanBtn')}
         </Link>
       </div>
 
@@ -74,12 +75,12 @@ export default function Dashboard() {
         <div className="flex flex-wrap items-center gap-x-10 gap-y-4">
           <div>
             <p className="font-display text-6xl font-bold leading-none">{data.length}</p>
-            <p className="mt-1 text-bark">{pluralRu(data.length, ['растение', 'растения', 'растений'])} добавлено</p>
+            <p className="mt-1 text-bark">{t('dash.added', { word: plantWord(data.length) })}</p>
           </div>
           <div className="min-w-[16rem] flex-1">
             {data.length === 0 ? (
-              <EmptyState title="Растений пока нет" hint="Добавьте первое растение, чтобы начать наблюдение."
-                action={<Link to="/plants" className="font-semibold text-fern underline">Перейти к растениям</Link>} />
+              <EmptyState title={t('common.noPlantsYet')} hint={t('dash.emptyHint')}
+                action={<Link to="/plants" className="font-semibold text-fern underline">{t('dash.goPlants')}</Link>} />
             ) : (
               <>
                 <div className="flex h-4 overflow-hidden rounded-full bg-mist" role="img"
@@ -104,15 +105,15 @@ export default function Dashboard() {
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Последние показания датчиков"
+        <Card title={t('dash.sensorsTitle')}
           action={
             <span className="flex items-center gap-2 text-sm text-bark">
               <span className={`h-2 w-2 rounded-full ${anyOnline ? 'bg-fern' : 'bg-bark/50'}`} />
-              {anyOnline ? 'Датчики на связи' : 'Датчики не отвечают'}
+              {anyOnline ? t('dash.sensorsOnline') : t('dash.sensorsOffline')}
             </span>
           }>
           {sensorRows.length === 0 ? (
-            <EmptyState title="Нет растений для показа датчиков" />
+            <EmptyState title={t('dash.noPlantsForSensors')} />
           ) : (
             <ul className="divide-y divide-mist-line">
               {sensorRows.map(({ plant, latest, state }) => (
@@ -120,17 +121,17 @@ export default function Dashboard() {
                   <div className="flex items-baseline justify-between gap-2">
                     <Link to={`/plants/${plant.id}`} className="font-semibold hover:underline">{plant.name}</Link>
                     <span className="text-xs text-bark">
-                      {state === 'error' && 'Не удалось загрузить датчики'}
-                      {state === 'none' && 'Показаний пока нет'}
+                      {state === 'error' && t('dash.sensorsFailed')}
+                      {state === 'none' && t('common.noReadingsYet')}
                       {(state === 'online' || state === 'stale') && latest &&
-                        `${state === 'stale' ? 'Устарело · ' : ''}${timeAgo(latest.created_at)}`}
+                        `${state === 'stale' ? t('dash.stale') : ''}${timeAgo(latest.created_at)}`}
                     </span>
                   </div>
                   {latest && (
                     <dl className={`mt-1 grid grid-cols-3 gap-2 text-sm ${state === 'stale' ? 'opacity-60' : ''}`}>
-                      <div><dt className="text-bark">Температура</dt><dd className="font-semibold">{num(latest.temperature, '°C')}</dd></div>
-                      <div><dt className="text-bark">Влажность воздуха</dt><dd className="font-semibold">{num(latest.air_humidity, '%')}</dd></div>
-                      <div><dt className="text-bark">Влажность почвы</dt><dd className="font-semibold">{num(latest.soil_moisture, '%')}</dd></div>
+                      <div><dt className="text-bark">{t('common.temperature')}</dt><dd className="font-semibold">{num(latest.temperature, '°C')}</dd></div>
+                      <div><dt className="text-bark">{t('common.airHumidity')}</dt><dd className="font-semibold">{num(latest.air_humidity, '%')}</dd></div>
+                      <div><dt className="text-bark">{t('common.soilMoisture')}</dt><dd className="font-semibold">{num(latest.soil_moisture, '%')}</dd></div>
                     </dl>
                   )}
                 </li>
@@ -139,10 +140,10 @@ export default function Dashboard() {
           )}
         </Card>
 
-        <Card title="Недавние наблюдения">
+        <Card title={t('dash.recentTitle')}>
           {recent.length === 0 ? (
-            <EmptyState title="Наблюдений пока нет" hint="Отсканируйте растение, чтобы записать первое наблюдение."
-              action={<Link to="/scan" className="font-semibold text-fern underline">Открыть ИИ-скан</Link>} />
+            <EmptyState title={t('common.noObsYet')} hint={t('dash.recentHint')}
+              action={<Link to="/scan" className="font-semibold text-fern underline">{t('dash.openScan')}</Link>} />
           ) : (
             <ul className="space-y-3">
               {recent.map(({ plant, obs }) => {
@@ -160,7 +161,7 @@ export default function Dashboard() {
                         <Link to={`/plants/${plant.id}`} className="font-semibold hover:underline">{plant.name}</Link>
                         <StatusBadge status={obs.health_status} />
                       </div>
-                      <p className="truncate text-sm text-bark">{obs.summary || 'Нет описания от ИИ'}</p>
+                      <p className="truncate text-sm text-bark">{obs.summary || t('common.noAiDescription')}</p>
                       <p className="text-xs text-bark">{formatDateTime(obs.created_at)}</p>
                     </div>
                   </li>

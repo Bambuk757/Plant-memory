@@ -6,15 +6,17 @@ import { ObservationResult } from '../components/ObservationResult'
 import { SensorCards } from '../components/SensorCards'
 import { useAsync } from '../hooks/useAsync'
 import { useSensors } from '../hooks/useSensors'
+import { useI18n } from '../i18n/LanguageContext'
 import { compressImage } from '../lib/image'
 import { api } from '../services/api'
 import type { Observation, Plant } from '../types/api'
 
-const field = 'w-full rounded-lg border border-mist-line bg-white px-3 py-2'
-const button = 'inline-flex items-center gap-2 rounded-lg bg-canopy-800 px-4 py-2 font-semibold text-white hover:bg-canopy-700 disabled:opacity-50'
+const field = 'w-full rounded-lg border border-mist-line bg-surface px-3 py-2'
+const button = 'inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-hover disabled:opacity-50'
 
 export default function Scan() {
   const { data, error, loading, reload } = useAsync(api.listPlants)
+  const { t } = useI18n()
   const [added, setAdded] = useState<Plant[]>([])
   const [params] = useSearchParams()
   const [plantId, setPlantId] = useState(params.get('plant') ?? '') // /scan?plant=3 выбирает растение
@@ -37,7 +39,7 @@ export default function Scan() {
   const { latest } = useSensors(selected)
 
   if (loading) return <Loading />
-  if (error || !data) return <ErrorState message={error ?? 'Нет данных'} onRetry={reload} />
+  if (error || !data) return <ErrorState message={error ?? t('common.noData')} onRetry={reload} />
 
   async function run(action: () => Promise<void>) {
     setBusy(true)
@@ -45,7 +47,7 @@ export default function Scan() {
     try {
       await action()
     } catch (e) {
-      setFailure(e instanceof Error ? e.message : 'Что-то пошло не так')
+      setFailure(e instanceof Error ? e.message : t('common.wentWrong'))
     } finally {
       setBusy(false)
     }
@@ -73,44 +75,44 @@ export default function Scan() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Сканирование с помощью ИИ</h1>
-        <p className="text-bark">Сфотографируйте лист крупным планом при хорошем освещении.</p>
+        <h1 className="text-3xl font-bold">{t('scan.title')}</h1>
+        <p className="text-bark">{t('scan.subtitle')}</p>
       </div>
 
-      <Card title="Условия в теплице сейчас"><SensorCards latest={latest} /></Card>
+      <Card title={t('scan.conditions')}><SensorCards latest={latest} /></Card>
 
-      <Card title="Фото растения">
+      <Card title={t('scan.photoTitle')}>
         <form onSubmit={addPlant} className="mb-4 flex gap-2">
           <input className={field} value={name} maxLength={100} onChange={(e) => setName(e.target.value)}
-            placeholder="Новое растение, например: Томат" aria-label="Название нового растения" />
-          <button className={button} disabled={busy || !name.trim()}>Добавить</button>
+            placeholder={t('scan.newPh')} aria-label={t('scan.newAria')} />
+          <button className={button} disabled={busy || !name.trim()}>{t('common.add')}</button>
         </form>
         <form onSubmit={analyze} className="space-y-4">
           <label className="block">
-            <span className="text-sm text-bark">Растение</span>
+            <span className="text-sm text-bark">{t('common.plant')}</span>
             <select className={field} value={selected} disabled={busy}
               onChange={(e) => { setPlantId(e.target.value); setResult(null) }}>
-              {plants.length === 0 && <option value="">Сначала добавьте растение</option>}
+              {plants.length === 0 && <option value="">{t('scan.addFirst')}</option>}
               {plants.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </label>
           {/* На телефоне capture="environment" открывает заднюю камеру, на компьютере откроется выбор файла */}
           <label className={`${button} w-full cursor-pointer justify-center py-4 text-lg ${busy ? 'pointer-events-none opacity-50' : ''}`}>
-            <Camera className="h-6 w-6" aria-hidden /> {file ? 'Переснять' : 'Сфотографировать растение'}
+            <Camera className="h-6 w-6" aria-hidden /> {file ? t('scan.retake') : t('scan.takePhoto')}
             <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy}
               onChange={(e) => { setFile(e.target.files?.[0] ?? null); setResult(null); e.target.value = '' }} />
           </label>
-          <label className="flex cursor-pointer items-center justify-center gap-2 text-sm font-semibold text-canopy-700 underline">
-            <ImageIcon className="h-4 w-4" aria-hidden /> Выбрать из галереи
+          <label className="flex cursor-pointer items-center justify-center gap-2 text-sm font-semibold text-link underline">
+            <ImageIcon className="h-4 w-4" aria-hidden /> {t('scan.gallery')}
             <input type="file" accept="image/*" className="sr-only" disabled={busy}
               onChange={(e) => { setFile(e.target.files?.[0] ?? null); setResult(null); e.target.value = '' }} />
           </label>
-          {preview && <img src={preview} alt="Выбранное фото" className="max-h-72 rounded-lg" />}
+          {preview && <img src={preview} alt={t('scan.selectedAlt')} className="max-h-72 rounded-lg" />}
           <button className={button} disabled={busy || !file || !selected}>
-            <ScanLine className="h-5 w-5" aria-hidden /> Анализировать
+            <ScanLine className="h-5 w-5" aria-hidden /> {t('scan.analyze')}
           </button>
         </form>
-        {busy && <Loading label="Анализируем фото, это может занять до 30 секунд…" />}
+        {busy && <Loading label={t('scan.analyzing')} />}
         {failure && <p role="alert" className="mt-3 text-sm font-semibold text-blight">{failure}</p>}
       </Card>
 

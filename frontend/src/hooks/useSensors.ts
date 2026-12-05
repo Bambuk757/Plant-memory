@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { translate } from '../i18n'
 import { api } from '../services/api'
 import type { SensorReading } from '../types/api'
 
@@ -21,7 +22,7 @@ export function useSensors(plantId: string, everyMs = 10000) {
           setError(null)
         })
         .catch((e: unknown) => {
-          if (alive) setError(e instanceof Error ? e.message : 'Что-то пошло не так')
+          if (alive) setError(e instanceof Error ? e.message : translate('common.wentWrong'))
         })
     load()
     const timer = setInterval(load, everyMs)

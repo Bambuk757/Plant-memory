@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { Card, EmptyState, ErrorState, Loading, StatusBadge } from '../components/ui'
 import { useAsync } from '../hooks/useAsync'
-import { newest, timeAgo } from '../lib/format'
+import { useI18n } from '../i18n/LanguageContext'
+import { newest } from '../lib/format'
 import { api, assetUrl } from '../services/api'
 import type { Observation, Plant } from '../types/api'
 
@@ -25,10 +26,11 @@ async function load(): Promise<Row[]> {
   )
 }
 
-const field = 'w-full rounded-lg border border-mist-line bg-white px-3 py-2'
+const field = 'w-full rounded-lg border border-mist-line bg-surface px-3 py-2'
 
 export default function Plants() {
   const { data, error, loading, reload } = useAsync(load)
+  const { t, timeAgo } = useI18n()
   const [name, setName] = useState('')
   const [species, setSpecies] = useState('')
   const [location, setLocation] = useState('')
@@ -51,7 +53,7 @@ export default function Plants() {
       setLocation('')
       reload()
     } catch (err) {
-      setFailure(err instanceof Error ? err.message : 'Что-то пошло не так')
+      setFailure(err instanceof Error ? err.message : t('common.wentWrong'))
     } finally {
       setBusy(false)
     }
@@ -60,32 +62,32 @@ export default function Plants() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Растения</h1>
-        <p className="text-bark">Каждое растение имеет свой номер (ID) и свою историю наблюдений.</p>
+        <h1 className="text-3xl font-bold">{t('plants.title')}</h1>
+        <p className="text-bark">{t('plants.subtitle')}</p>
       </div>
 
-      <Card title="Добавить растение">
+      <Card title={t('plants.addTitle')}>
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-4">
           <input className={field} value={name} maxLength={100} onChange={(e) => setName(e.target.value)}
-            placeholder="Название, например: Томат" aria-label="Название растения" />
+            placeholder={t('plants.namePh')} aria-label={t('plants.nameAria')} />
           <input className={field} value={species} maxLength={100} onChange={(e) => setSpecies(e.target.value)}
-            placeholder="Культура (необязательно)" aria-label="Культура" />
+            placeholder={t('plants.speciesPh')} aria-label={t('plants.speciesAria')} />
           <input className={field} value={location} maxLength={100} onChange={(e) => setLocation(e.target.value)}
-            placeholder="Место в теплице (необязательно)" aria-label="Расположение" />
+            placeholder={t('plants.locationPh')} aria-label={t('plants.locationAria')} />
           <button disabled={busy || !name.trim()}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-canopy-800 px-4 py-2 font-semibold text-white hover:bg-canopy-700 disabled:opacity-50">
-            <Plus className="h-5 w-5" aria-hidden /> Добавить
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-hover disabled:opacity-50">
+            <Plus className="h-5 w-5" aria-hidden /> {t('common.add')}
           </button>
         </form>
         {failure && <p role="alert" className="mt-3 text-sm font-semibold text-blight">{failure}</p>}
       </Card>
 
       {loading ? (
-        <Loading label="Загружаем растения…" />
+        <Loading label={t('plants.loading')} />
       ) : error || !data ? (
-        <ErrorState message={error ?? 'Нет данных'} onRetry={reload} />
+        <ErrorState message={error ?? t('common.noData')} onRetry={reload} />
       ) : data.length === 0 ? (
-        <EmptyState title="Растений пока нет" hint="Добавьте первое растение выше, затем сфотографируйте его на странице ИИ-скана." />
+        <EmptyState title={t('common.noPlantsYet')} hint={t('plants.emptyHint')} />
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {data.map(({ plant, latest }) => {
@@ -95,9 +97,9 @@ export default function Plants() {
                 <Link to={`/plants/${plant.id}`}
                   className="block overflow-hidden rounded-xl border border-mist-line bg-mist-card hover:border-fern">
                   {img ? (
-                    <img src={img} alt={`Последнее фото: ${plant.name}`} className="h-44 w-full object-cover" />
+                    <img src={img} alt={t('plants.lastPhotoAlt', { name: plant.name })} className="h-44 w-full object-cover" />
                   ) : (
-                    <div className="flex h-44 items-center justify-center bg-mist text-sm text-bark">Фото пока нет</div>
+                    <div className="flex h-44 items-center justify-center bg-mist text-sm text-bark">{t('plants.noPhoto')}</div>
                   )}
                   <div className="space-y-1 p-4">
                     <div className="flex items-center justify-between gap-2">
@@ -105,12 +107,12 @@ export default function Plants() {
                       <span className="text-xs text-bark">ID {plant.id}</span>
                     </div>
                     <p className="text-sm text-bark">
-                      {[plant.species, plant.location].filter(Boolean).join(' · ') || 'Без описания'}
+                      {[plant.species, plant.location].filter(Boolean).join(' · ') || t('common.noDescription')}
                     </p>
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <StatusBadge status={latest?.health_status} />
                       <span className="text-xs text-bark">
-                        {latest ? `Наблюдение: ${timeAgo(latest.created_at)}` : 'Наблюдений нет'}
+                        {latest ? t('plants.observation', { time: timeAgo(latest.created_at) }) : t('plants.noObservations')}
                       </span>
                     </div>
                   </div>

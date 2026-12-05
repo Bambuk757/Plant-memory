@@ -7,8 +7,10 @@ import Placeholder from './pages/Placeholder'
 import Timeline from './pages/Timeline'
 import Environment from './pages/Environment'
 import Scan from './pages/Scan'
+import { useI18n } from './i18n/LanguageContext'
 
 export default function App() {
+  const { t } = useI18n()
   return (
     <Routes>
       <Route element={<Layout />}>
@@ -19,7 +21,7 @@ export default function App() {
         <Route path="timeline" element={<Timeline />} />
         <Route path="timeline/:id" element={<Timeline />} />
         <Route path="environment" element={<Environment />} />
-        <Route path="*" element={<Placeholder title="Страница не найдена" />} />
+        <Route path="*" element={<Placeholder title={t('notFound')} />} />
       </Route>
     </Routes>
   )

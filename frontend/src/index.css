@@ -2,6 +2,35 @@
 @tailwind components;
 @tailwind utilities;
 
-body { @apply bg-mist font-sans text-canopy-900 antialiased; }
+@layer base {
+  :root {
+    color-scheme: light;
+    --mist: 237 242 232;
+    --mist-card: 249 251 246;
+    --mist-line: 213 223 204;
+    --bark: 91 107 95;
+    --ink: 23 55 42;
+    --surface: 255 255 255;
+    --brand: 31 77 52;
+    --brand-hover: 43 101 66;
+    --link: 43 101 66;
+    --blight: 179 64 47;
+  }
+  .dark {
+    color-scheme: dark;
+    --mist: 15 24 19;
+    --mist-card: 22 35 28;
+    --mist-line: 43 63 51;
+    --bark: 154 175 160;
+    --ink: 230 239 227;
+    --surface: 28 44 35;
+    --brand: 47 122 75;
+    --brand-hover: 63 138 86;
+    --link: 140 192 132;
+    --blight: 226 112 96;
+  }
+}
+
+body { @apply bg-mist font-sans text-ink antialiased; }
 h1, h2, h3 { @apply font-display; }
 :focus-visible { outline: 2px solid #3f8a56; outline-offset: 2px; }
