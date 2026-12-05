@@ -5,6 +5,17 @@ from typing import List, Literal, Optional
 from pydantic import BaseModel
 
 
+# Язык ответа ИИ по коду языка сайта. Неизвестный код или его отсутствие -> ANALYSIS_LANGUAGE (по умолчанию русский).
+LANGUAGES = {
+    "ru": "Russian",
+    "ky": "Kyrgyz (кыргыз тили, Cyrillic script, simple and natural wording)",
+}
+
+
+def language_name(code: Optional[str] = None) -> str:
+    return LANGUAGES.get((code or "").lower()) or os.getenv("ANALYSIS_LANGUAGE", "Russian")
+
+
 class GeminiNotConfigured(RuntimeError):
     pass
 
@@ -38,7 +49,8 @@ Rules:
   "critical" (severe visible damage), "unclear" (cannot tell).
 - confidence is a number from 0.0 to 1.0 for how sure you are of health_status.
 - summary: one or two plain sentences. recommendation: one short, practical suggestion.
-- Write all text fields in {language}.
+- Write the free-text fields (plant_type, visible_features, possible_concerns, recommendation, summary)
+  in {language}. Keep the fixed values of the other fields exactly as specified.
 {context}"""
 
 
@@ -52,7 +64,7 @@ def _client_and_model():
 
 
 def analyze_image(jpeg: bytes, sensor_context: Optional[str] = None,
-                  species_hint: Optional[str] = None) -> PlantAnalysis:
+                  species_hint: Optional[str] = None, language: Optional[str] = None) -> PlantAnalysis:
     from google.genai import types
 
     client, model = _client_and_model()
@@ -64,7 +76,7 @@ def analyze_image(jpeg: bytes, sensor_context: Optional[str] = None,
     if species_hint:
         context += (f"\nA separate classifier suggests the species is: {species_hint}. "
                     "It may be wrong; rely on the photo.\n")
-    prompt = PROMPT.format(language=os.getenv("ANALYSIS_LANGUAGE", "Russian"), context=context)
+    prompt = PROMPT.format(language=language_name(language), context=context)
     try:
         resp = client.models.generate_content(
             model=model,
@@ -118,11 +130,13 @@ Rules:
 - possible_concerns are POSSIBLE explanations, not diagnoses. Never state a disease as a fact.
 - confidence is a number from 0.0 to 1.0 for how sure you are of change_level.
 - summary: one or two plain sentences. recommendation: one short, practical suggestion.
-- Write all text fields in {language}.
+- Write the free-text fields (changes, possible_concerns, summary, recommendation, retake_advice)
+  in {language}. Keep the fixed values of the other fields exactly as specified.
 {context}"""
 
 
-def compare_images(before_jpeg: bytes, after_jpeg: bytes, sensor_context: Optional[str] = None) -> ChangeAnalysis:
+def compare_images(before_jpeg: bytes, after_jpeg: bytes, sensor_context: Optional[str] = None,
+                   language: Optional[str] = None) -> ChangeAnalysis:
     from google.genai import types
 
     client, model = _client_and_model()
@@ -132,7 +146,7 @@ def compare_images(before_jpeg: bytes, after_jpeg: bytes, sensor_context: Option
         if sensor_context
         else ""
     )
-    prompt = COMPARE_PROMPT.format(language=os.getenv("ANALYSIS_LANGUAGE", "Russian"), context=context)
+    prompt = COMPARE_PROMPT.format(language=language_name(language), context=context)
     try:
         resp = client.models.generate_content(
             model=model,

@@ -1,4 +1,4 @@
-import { translate } from '../i18n'
+import { getLang, translate } from '../i18n'
 import type { ComparisonResult, NewPlant, Observation, Plant, SensorReading } from '../types/api'
 
 export type CompareTarget = 'previous' | 'first'
@@ -103,13 +103,14 @@ export const api = {
     request<ComparisonResult>(`/api/plants/${id}/compare?against=${against}`),
   /** Asks the AI what visibly changed between the two photos (takes up to ~30 s) and stores the answer. */
   compareAi: (id: string | number, against: CompareTarget = 'previous') =>
-    request<ComparisonResult>(`/api/plants/${id}/compare?against=${against}`, { method: 'POST' }),
+    request<ComparisonResult>(`/api/plants/${id}/compare?against=${against}&lang=${getLang()}`, { method: 'POST' }),
   getSensors: (id: string | number) => request<SensorReading[]>(`/api/plants/${id}/sensors`),
   /** Uploads a photo; the backend analyses it with AI and stores the observation. */
   analyze(image: Blob, plantId: string | number): Promise<Observation> {
     const form = new FormData()
     form.append('image', image)
     form.append('plant_id', String(plantId))
+    form.append('lang', getLang()) // язык, на котором ИИ напишет ответ (ru или ky)
     return request<Observation>('/api/analyze', { method: 'POST', body: form })
   },
   // POST /api/sensors is called by the IoT device, not by the frontend.

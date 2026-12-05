@@ -73,7 +73,7 @@ def test_sensor_validation(client, plant_id):
 
 
 def test_analyze_flow_and_compare(client, plant_id, monkeypatch):
-    monkeypatch.setattr(observations, "analyze_image", lambda jpeg, ctx=None, hint=None: fake_analysis())
+    monkeypatch.setattr(observations, "analyze_image", lambda jpeg, ctx=None, hint=None, language=None: fake_analysis())
     files = {"image": ("p.jpg", jpeg_bytes(), "image/jpeg")}
     r = client.post("/api/analyze", files=files, data={"plant_id": str(plant_id)})
     assert r.status_code == 201, r.text
@@ -83,7 +83,7 @@ def test_analyze_flow_and_compare(client, plant_id, monkeypatch):
 
     assert client.get(f"/api/plants/{plant_id}/compare").json()["data"]["previous"] is None
 
-    monkeypatch.setattr(observations, "analyze_image", lambda jpeg, ctx=None, hint=None: fake_analysis(status="attention"))
+    monkeypatch.setattr(observations, "analyze_image", lambda jpeg, ctx=None, hint=None, language=None: fake_analysis(status="attention"))
     client.post("/api/analyze", files=files, data={"plant_id": str(plant_id)})
     cmp = client.get(f"/api/plants/{plant_id}/compare").json()["data"]
     assert cmp["status_changed"] is True and cmp["latest"]["health_status"] == "attention"
@@ -95,7 +95,7 @@ def test_analyze_rejects_bad_input(client, plant_id, monkeypatch):
                     data={"plant_id": str(plant_id)})
     assert r.status_code == 400
 
-    monkeypatch.setattr(observations, "analyze_image", lambda jpeg, ctx=None, hint=None: fake_analysis(is_plant=False))
+    monkeypatch.setattr(observations, "analyze_image", lambda jpeg, ctx=None, hint=None, language=None: fake_analysis(is_plant=False))
     r = client.post("/api/analyze", files={"image": ("p.jpg", jpeg_bytes(), "image/jpeg")},
                     data={"plant_id": str(plant_id)})
     assert r.status_code == 422
@@ -104,7 +104,7 @@ def test_analyze_rejects_bad_input(client, plant_id, monkeypatch):
 def test_low_confidence_is_unclear_and_plantnet_is_returned(client, plant_id, monkeypatch):
     weak = fake_analysis(status="attention")
     weak.confidence = 0.2
-    monkeypatch.setattr(observations, "analyze_image", lambda jpeg, ctx=None, hint=None: weak)
+    monkeypatch.setattr(observations, "analyze_image", lambda jpeg, ctx=None, hint=None, language=None: weak)
     monkeypatch.setattr(observations.plantnet, "identify", lambda jpeg: {
         "status": "ok",
         "species": [{"scientific_name": "Ficus benjamina", "common_name": None, "score": 0.8}],
@@ -120,7 +120,7 @@ def test_low_confidence_is_unclear_and_plantnet_is_returned(client, plant_id, mo
 
 def test_ai_compare_is_stored_and_marked_not_a_diagnosis(client, monkeypatch):
     pid = client.post("/api/plants", json={"name": "Tomato"}).json()["data"]["id"]
-    monkeypatch.setattr(observations, "analyze_image", lambda jpeg, ctx=None, hint=None: fake_analysis())
+    monkeypatch.setattr(observations, "analyze_image", lambda jpeg, ctx=None, hint=None, language=None: fake_analysis())
     files = {"image": ("p.jpg", jpeg_bytes(), "image/jpeg")}
 
     # one observation is not enough
@@ -130,7 +130,7 @@ def test_ai_compare_is_stored_and_marked_not_a_diagnosis(client, monkeypatch):
     client.post("/api/analyze", files=files, data={"plant_id": str(pid)})
     fake = ChangeAnalysis(comparable=True, change_level="notable", changes=["yellow spots"],
                           possible_concerns=[], confidence=0.9, summary="Spots appeared", recommendation="Inspect")
-    monkeypatch.setattr(observations, "compare_images", lambda before, after, ctx=None: fake)
+    monkeypatch.setattr(observations, "compare_images", lambda before, after, ctx=None, language=None: fake)
     r = client.post(f"/api/plants/{pid}/compare")
     assert r.status_code == 200, r.text
     ai = r.json()["data"]["ai"]
@@ -145,7 +145,7 @@ def test_ai_compare_is_stored_and_marked_not_a_diagnosis(client, monkeypatch):
     weak = ChangeAnalysis(comparable=False, change_level="notable", changes=[], possible_concerns=[],
                           confidence=0.9, summary="Different angle", recommendation="Retake",
                           retake_advice="Same place and light")
-    monkeypatch.setattr(observations, "compare_images", lambda before, after, ctx=None: weak)
+    monkeypatch.setattr(observations, "compare_images", lambda before, after, ctx=None, language=None: weak)
     ai = client.post(f"/api/plants/{pid}/compare?against=first").json()["data"]["ai"]
     assert ai["status"] == "unclear" and ai["retake_advice"]
 

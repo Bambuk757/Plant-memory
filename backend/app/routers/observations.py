@@ -2,7 +2,7 @@ import logging
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import List, Literal
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from sqlalchemy import func
@@ -54,8 +54,8 @@ def _sensor_context(db: Session, plant_id: int):
 
 
 @router.post("/api/analyze", response_model=ApiResponse[ObservationRead], status_code=201)
-def analyze(image: UploadFile = File(...), plant_id: int = Form(...), db: Session = Depends(get_db),
-            owner: str = Depends(get_owner)):
+def analyze(image: UploadFile = File(...), plant_id: int = Form(...), lang: Optional[str] = Form(None),
+            db: Session = Depends(get_db), owner: str = Depends(get_owner)):
     """Upload a photo, analyse it with Pl@ntNet + Gemini and store the result as an observation."""
     get_own_plant(db, plant_id, owner)
 
@@ -75,7 +75,7 @@ def analyze(image: UploadFile = File(...), plant_id: int = Form(...), db: Sessio
 
     try:
         result = analyze_image(jpeg, _sensor_context(db, plant_id),
-                               species["scientific_name"] if species else None)
+                               species["scientific_name"] if species else None, language=lang)
     except GeminiNotConfigured as e:
         raise HTTPException(status_code=503, detail=str(e))
     except GeminiFailed as e:
@@ -249,6 +249,7 @@ def _read_photo(obs: Observation) -> bytes:
 
 @router.post("/api/plants/{plant_id}/compare", response_model=ApiResponse[ComparisonRead])
 def compare_with_ai(plant_id: int, against: Literal["previous", "first"] = Query("previous"),
+                    lang: Optional[str] = Query(None),
                     owner: str = Depends(get_owner),
                     db: Session = Depends(get_db)):
     """Asks the AI what visibly changed between two photos of the plant and stores the answer."""
@@ -260,7 +261,7 @@ def compare_with_ai(plant_id: int, against: Literal["previous", "first"] = Query
 
     try:
         result = compare_images(_read_photo(other), _read_photo(latest),
-                                _sensor_text(_sensor_summary(db, plant_id, other, latest)))
+                                _sensor_text(_sensor_summary(db, plant_id, other, latest)), language=lang)
     except GeminiNotConfigured as e:
         raise HTTPException(status_code=503, detail=str(e))
     except GeminiFailed as e:
