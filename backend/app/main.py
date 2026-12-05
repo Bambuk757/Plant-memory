@@ -11,6 +11,7 @@ from fastapi.exceptions import RequestValidationError  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
+from sqlalchemy import inspect, text  # noqa: E402
 from starlette.exceptions import HTTPException as StarletteHTTPException  # noqa: E402
 
 from . import models  # noqa: E402,F401  (registers tables on Base)
@@ -35,6 +36,10 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)  # must exist before StaticFiles is mount
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    # База, созданная раньше, ещё не знает о владельцах: добавляем колонку.
+    if "owner_id" not in [c["name"] for c in inspect(engine).get_columns("plants")]:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE plants ADD COLUMN owner_id VARCHAR(64)"))
     yield
 
 

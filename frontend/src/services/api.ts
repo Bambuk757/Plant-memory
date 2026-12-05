@@ -17,6 +17,24 @@ function resolveApiBase(): string {
 
 export const API_BASE_URL: string = resolveApiBase()
 
+/**
+ * Случайный ID этого браузера: по нему сервер показывает человеку только его растения.
+ * randomUUID не работает по http в локальной сети, поэтому используем getRandomValues.
+ */
+function getOwnerId(): string {
+  const fresh = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+  try {
+    const saved = localStorage.getItem('plant-owner-id')
+    if (saved) return saved
+    localStorage.setItem('plant-owner-id', fresh)
+  } catch {
+    /* хранилище недоступно: ID будет действовать до перезагрузки страницы */
+  }
+  return fresh
+}
+
+const OWNER_ID = getOwnerId()
+
 export class ApiError extends Error {
   status?: number
   constructor(message: string, status?: number) {
@@ -35,7 +53,9 @@ interface Envelope<T> {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
-    res = await fetch(`${API_BASE_URL}${path}`, init)
+    const headers = new Headers(init?.headers)
+    headers.set('X-User-Id', OWNER_ID)
+    res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers })
   } catch {
     throw new ApiError(`Не удаётся связаться с сервером ${API_BASE_URL}. Он запущен?`)
   }

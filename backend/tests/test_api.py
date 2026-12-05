@@ -18,11 +18,13 @@ from app.routers import observations  # noqa: E402
 from app.services.gemini import ChangeAnalysis, PlantAnalysis  # noqa: E402
 
 KEY = {"X-API-Key": "secret"}
+ME = {"X-User-Id": "test-user-0000000001"}
+OTHER = {"X-User-Id": "test-user-0000000002"}
 
 
 @pytest.fixture(scope="module")
 def client():
-    with TestClient(app) as c:
+    with TestClient(app, headers=ME) as c:
         yield c
 
 
@@ -146,3 +148,14 @@ def test_ai_compare_is_stored_and_marked_not_a_diagnosis(client, monkeypatch):
     monkeypatch.setattr(observations, "compare_images", lambda before, after, ctx=None: weak)
     ai = client.post(f"/api/plants/{pid}/compare?against=first").json()["data"]["ai"]
     assert ai["status"] == "unclear" and ai["retake_advice"]
+
+
+def test_users_do_not_see_each_other(client, plant_id):
+    assert plant_id not in [p["id"] for p in client.get("/api/plants", headers=OTHER).json()["data"]]
+    for path in ("", "/observations", "/sensors", "/compare"):
+        assert client.get(f"/api/plants/{plant_id}{path}", headers=OTHER).status_code == 404
+    assert client.post(f"/api/plants/{plant_id}/compare", headers=OTHER).status_code == 404
+    r = client.post("/api/analyze", headers=OTHER, files={"image": ("p.jpg", jpeg_bytes(), "image/jpeg")},
+                    data={"plant_id": str(plant_id)})
+    assert r.status_code == 404
+    assert client.get("/api/plants", headers={"X-User-Id": ""}).status_code == 400

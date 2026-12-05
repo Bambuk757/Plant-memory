@@ -9,7 +9,8 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import Observation, Plant, SensorReading
+from ..models import Observation, SensorReading
+from ..owner import get_own_plant, get_owner
 from ..schemas import (
     ApiResponse,
     ChangeAnalysisRead,
@@ -27,13 +28,6 @@ log = logging.getLogger("uvicorn.error")
 
 UPLOAD_DIR = os.getenv("UPLOAD_DIR", "uploads")
 MAX_UPLOAD_BYTES = int(float(os.getenv("MAX_UPLOAD_MB", "10")) * 1024 * 1024)
-
-
-def _get_plant_or_404(db: Session, plant_id: int) -> Plant:
-    plant = db.get(Plant, plant_id)
-    if plant is None:
-        raise HTTPException(status_code=404, detail=f"Растение {plant_id} не найдено")
-    return plant
 
 
 def _sensor_context(db: Session, plant_id: int):
@@ -60,9 +54,10 @@ def _sensor_context(db: Session, plant_id: int):
 
 
 @router.post("/api/analyze", response_model=ApiResponse[ObservationRead], status_code=201)
-def analyze(image: UploadFile = File(...), plant_id: int = Form(...), db: Session = Depends(get_db)):
+def analyze(image: UploadFile = File(...), plant_id: int = Form(...), db: Session = Depends(get_db),
+            owner: str = Depends(get_owner)):
     """Upload a photo, analyse it with Pl@ntNet + Gemini and store the result as an observation."""
-    _get_plant_or_404(db, plant_id)
+    get_own_plant(db, plant_id, owner)
 
     data = image.file.read(MAX_UPLOAD_BYTES + 1)
     if not data:
@@ -120,9 +115,10 @@ def analyze(image: UploadFile = File(...), plant_id: int = Form(...), db: Sessio
 
 
 @router.get("/api/plants/{plant_id}/observations", response_model=ApiResponse[List[ObservationRead]])
-def list_observations(plant_id: int, limit: int = Query(100, ge=1, le=500), db: Session = Depends(get_db)):
+def list_observations(plant_id: int, limit: int = Query(100, ge=1, le=500), db: Session = Depends(get_db),
+                      owner: str = Depends(get_owner)):
     """Newest first."""
-    _get_plant_or_404(db, plant_id)
+    get_own_plant(db, plant_id, owner)
     rows = (
         db.query(Observation)
         .filter(Observation.plant_id == plant_id)
@@ -234,10 +230,11 @@ def _build_comparison(db: Session, plant_id: int, against: str) -> ComparisonRea
 
 @router.get("/api/plants/{plant_id}/compare", response_model=ApiResponse[ComparisonRead])
 def compare(plant_id: int, against: Literal["previous", "first"] = Query("previous"),
+            owner: str = Depends(get_owner),
             db: Session = Depends(get_db)):
     """Two photos of a plant side by side: the latest and the previous (or the very first) one.
     `ai` is filled only if the AI comparison was already run (POST on the same path)."""
-    _get_plant_or_404(db, plant_id)
+    get_own_plant(db, plant_id, owner)
     return ApiResponse(data=_build_comparison(db, plant_id, against))
 
 
@@ -252,9 +249,10 @@ def _read_photo(obs: Observation) -> bytes:
 
 @router.post("/api/plants/{plant_id}/compare", response_model=ApiResponse[ComparisonRead])
 def compare_with_ai(plant_id: int, against: Literal["previous", "first"] = Query("previous"),
+                    owner: str = Depends(get_owner),
                     db: Session = Depends(get_db)):
     """Asks the AI what visibly changed between two photos of the plant and stores the answer."""
-    _get_plant_or_404(db, plant_id)
+    get_own_plant(db, plant_id, owner)
     pair = _pick_pair(db, plant_id, against)
     if pair is None:
         raise HTTPException(status_code=409, detail="Для сравнения нужно минимум два наблюдения")

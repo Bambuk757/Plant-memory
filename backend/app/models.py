@@ -14,6 +14,7 @@ class Plant(Base):
     __tablename__ = "plants"
 
     id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String(64), nullable=True, index=True)  # случайный ID браузера владельца
     name = Column(String(100), nullable=False)
     species = Column(String(100), nullable=True)
     location = Column(String(100), nullable=True)
